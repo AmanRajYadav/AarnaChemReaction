@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Criss-Cross Lab — Chemical Formula Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #0b1322;
+  --bg-2: #0e1a2e;
+  --panel: rgba(18, 32, 56, 0.72);
+  --panel-solid: #12203a;
+  --border: rgba(120, 160, 220, 0.16);
+  --border-strong: rgba(120, 160, 220, 0.32);
+  --ink: #eaf1fb;
+  --muted: #93a6c6;
+  --faint: #5e7197;
+  --cation: #ff8a5b;
+  --cation-2: #ffb454;
+  --anion: #33d6c2;
+  --anion-2: #4bb8ff;
+  --cross: #ffd24d;
+  --good: #46e0a0;
+  --bad: #ff6b8a;
+  --shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.8);
+  --radius: 20px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+.bg-grid {
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(120, 160, 220, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 160, 220, 0.05) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 50%, transparent 100%);
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, #000 50%, transparent 100%);
+  z-index: 0;
+}
+.bg-glow {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(50% 40% at 18% 8%, rgba(255, 138, 91, 0.16), transparent 70%),
+    radial-gradient(45% 40% at 88% 12%, rgba(51, 214, 194, 0.16), transparent 70%),
+    radial-gradient(60% 50% at 50% 110%, rgba(75, 184, 255, 0.10), transparent 70%);
+}
+.wrap {
+  position: relative; z-index: 1; max-width: 860px; margin: 0 auto;
+  padding: clamp(20px, 4vw, 44px) clamp(16px, 4vw, 28px) 48px;
+}
+/* Header */
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 22px; flex-wrap: wrap; margin-bottom: 26px; }
+.eyebrow { font-family: "Space Mono", monospace; font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--anion); margin: 0 0 8px; }
+h1 { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(1.9rem, 5.5vw, 2.9rem); line-height: 1.02; margin: 0; letter-spacing: -0.02em; }
+h1 span { background: linear-gradient(100deg, var(--cation), var(--cross) 55%, var(--anion)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { color: var(--muted); margin: 12px 0 0; max-width: 44ch; font-size: 0.95rem; }
+.scoreboard { display: flex; align-items: stretch; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px; backdrop-filter: blur(8px); position: relative; }
+.stat { text-align: center; min-width: 56px; padding: 2px 8px; }
+.stat + .stat { border-left: 1px solid var(--border); }
+.stat-num { display: block; font-family: "Space Mono", monospace; font-weight: 700; font-size: 1.5rem; line-height: 1; color: var(--ink); }
+.stat-num .slash { color: var(--faint); margin: 0 1px; }
+#attempts { color: var(--muted); }
+.stat-label { display: block; font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); margin-top: 6px; }
+.reset-btn { position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--panel-solid); color: var(--muted); cursor: pointer; font-size: 0.95rem; line-height: 1; transition: transform 0.2s, color 0.2s; }
+.reset-btn:hover { color: var(--ink); transform: rotate(-90deg); }
+/* Controls */
+.controls { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.picker { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 7px; }
+.picker-tag { font-family: "Space Mono", monospace; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding-left: 4px; }
+.cation-pick .picker-tag { color: var(--cation); }
+.anion-pick .picker-tag { color: var(--anion); }
+select {
+  appearance: none; -webkit-appearance: none; width: 100%;
+  font-family: "Space Grotesk", sans-serif; font-size: 1.05rem; font-weight: 600; color: var(--ink);
+  background: var(--panel-solid); border: 1px solid var(--border-strong); border-radius: 12px;
+  padding: 13px 38px 13px 15px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2393a6c6' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.cation-pick select:focus { border-color: var(--cation); box-shadow: 0 0 0 3px rgba(255, 138, 91, 0.18); outline: none; }
+.anion-pick select:focus { border-color: var(--anion); box-shadow: 0 0 0 3px rgba(51, 214, 194, 0.18); outline: none; }
+select option { background: var(--panel-solid); color: var(--ink); }
+.randomize { flex: 0 0 auto; align-self: flex-end; background: transparent; border: 1px dashed var(--border-strong); color: var(--muted); border-radius: 12px; padding: 13px 16px; font-family: "Space Mono", monospace; font-size: 0.82rem; cursor: pointer; transition: color 0.2s, border-color 0.2s, transform 0.15s; white-space: nowrap; }
+.randomize:hover { color: var(--ink); border-color: var(--ink); }
+.randomize:active { transform: scale(0.96); }
+.randomize .dice { color: var(--cross); font-size: 1rem; }
+/* Stage */
+.stage-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(10px); padding: clamp(20px, 4vw, 34px); }
+.stage { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 5vw, 48px); padding: 18px 0 26px; min-height: 200px; }
+.cross-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 4; }
+.plus-sign { font-family: "Space Grotesk", sans-serif; font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 500; color: var(--faint); z-index: 1; }
+.ion-tile { position: relative; width: clamp(118px, 26vw, 168px); aspect-ratio: 1 / 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; border: 1.5px solid; z-index: 2; transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), box-shadow 0.3s; }
+.ion-tile.cation { background: linear-gradient(158deg, rgba(255, 138, 91, 0.22), rgba(255, 138, 91, 0.04)); border-color: rgba(255, 138, 91, 0.5); }
+.ion-tile.anion { background: linear-gradient(158deg, rgba(51, 214, 194, 0.22), rgba(51, 214, 194, 0.04)); border-color: rgba(51, 214, 194, 0.5); }
+.ion-tile.pop { transform: translateY(-4px) scale(1.03); }
+.cation.pop { box-shadow: 0 16px 40px -16px rgba(255, 138, 91, 0.6); }
+.anion.pop { box-shadow: 0 16px 40px -16px rgba(51, 214, 194, 0.6); }
+.ion-core { display: inline-flex; align-items: baseline; font-family: "Space Grotesk", sans-serif; font-weight: 700; line-height: 1; }
+.ion-symbol { font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -0.02em; }
+.cation .ion-symbol { color: var(--cation); }
+.anion .ion-symbol { color: var(--anion); }
+.ion-symbol sub { font-size: 0.5em; font-weight: 600; }
+.ion-sub { font-family: "Space Mono", monospace; font-weight: 700; font-size: clamp(1.1rem, 3.6vw, 1.7rem); align-self: flex-end; margin-left: 1px; opacity: 0; transform: translateY(-2px) scale(0.6); transition: opacity 0.25s, transform 0.25s; color: var(--ink); }
+.ion-sub.show { opacity: 1; transform: translateY(0) scale(1); }
+.ion-sub.drop { opacity: 0; transform: translateY(6px) scale(0.5); }
+.paren { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: clamp(2rem, 7vw, 3.2rem); color: var(--ink); opacity: 0; width: 0; overflow: hidden; transition: opacity 0.25s, width 0.25s; }
+.paren.show { opacity: 0.92; width: auto; }
+.ion-charge { position: absolute; top: 11px; right: 13px; font-family: "Space Mono", monospace; font-weight: 700; font-size: clamp(0.95rem, 3vw, 1.25rem); transition: opacity 0.3s, transform 0.3s; }
+.cation .ion-charge { color: var(--cation-2); }
+.anion .ion-charge { color: var(--anion-2); }
+.ion-charge.spent { opacity: 0.18; transform: scale(0.85); }
+.ion-charge.hidden-charge { color: var(--muted); font-size: clamp(1.15rem, 3.6vw, 1.55rem); }
+.ion-charge.reveal { animation: chargePop 0.55s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes chargePop { 0% { transform: scale(0.3); opacity: 0.15; } 60% { transform: scale(1.4); } 100% { transform: scale(1); opacity: 1; } }
+.ion-name { position: absolute; bottom: 11px; left: 0; right: 0; text-align: center; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.fly-token { position: absolute; z-index: 6; font-family: "Space Mono", monospace; font-weight: 700; font-size: clamp(1.3rem, 4vw, 1.9rem); pointer-events: none; will-change: transform; }
+.fly-token.from-cat { color: var(--cation-2); text-shadow: 0 0 14px rgba(255, 180, 84, 0.7); }
+.fly-token.from-an { color: var(--anion-2); text-shadow: 0 0 14px rgba(75, 184, 255, 0.7); }
+/* Answer row */
+.answer-row { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.input-wrap { flex: 1; min-width: 200px; }
+#answerInput { width: 100%; font-family: "Space Mono", monospace; font-size: 1.05rem; color: var(--ink); background: rgba(8, 14, 26, 0.6); border: 1.5px solid var(--border-strong); border-radius: 12px; padding: 14px 16px; transition: border-color 0.2s, box-shadow 0.2s; }
+#answerInput::placeholder { color: var(--faint); }
+#answerInput:focus { outline: none; border-color: var(--cross); box-shadow: 0 0 0 3px rgba(255, 210, 77, 0.16); }
+#answerInput.shake { animation: shake 0.4s; border-color: var(--bad); }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-7px); } 40%,80% { transform: translateX(7px); } }
+.check-btn { flex: 0 0 auto; font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 1rem; color: #0b1322; background: linear-gradient(100deg, var(--cation), var(--cross) 60%, var(--anion)); border: none; border-radius: 12px; padding: 14px 22px; cursor: pointer; transition: transform 0.15s, filter 0.2s, opacity 0.2s; white-space: nowrap; }
+.check-btn .x { font-size: 1.1rem; }
+.check-btn:hover { filter: brightness(1.08); }
+.check-btn:active { transform: scale(0.97); }
+.check-btn:disabled { opacity: 0.4; cursor: default; filter: grayscale(0.4); }
+.feedback { min-height: 1.3em; margin: 14px 2px 0; font-size: 0.92rem; font-weight: 500; color: var(--muted); }
+.feedback.good { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+/* Result */
+.result { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 20px; animation: rise 0.4s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.result-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.result-tag { font-family: "Space Mono", monospace; font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+.verdict { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 0.9rem; }
+.verdict.good { color: var(--good); }
+.verdict.bad { color: var(--bad); }
+.formula-out { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(2.4rem, 9vw, 3.6rem); letter-spacing: 0.01em; color: var(--ink); animation: popIn 0.5s cubic-bezier(.34,1.56,.64,1) both; }
+.formula-out sub { font-size: 0.5em; font-weight: 600; color: var(--cross); }
+@keyframes popIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+/* Compound assembly graphic */
+.assembly-label { font-family: "Space Mono", monospace; font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); margin: 16px 0 2px; }
+.assembly { position: relative; height: 150px; margin-bottom: 4px; }
+.assembly-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.atom { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-family: "Space Grotesk", sans-serif; font-weight: 700; color: #1a1206; transform: translate(-50%, -50%); will-change: transform, opacity; box-shadow: 0 8px 22px -8px rgba(0,0,0,.65), inset 0 -6px 12px rgba(0,0,0,.15); z-index: 2; }
+.atom .sym { line-height: 1; pointer-events: none; }
+.atom .sym sub { font-size: 0.55em; }
+.atom.cat { background: radial-gradient(circle at 32% 28%, #ffd7b0, #ff8a5b 56%, #e85f2c); }
+.atom.an { color: #042b27; background: radial-gradient(circle at 32% 28%, #a6f3e8, #33d6c2 56%, #16a392); }
+.atom .badge { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #0b1322; font-family: "Space Mono", monospace; font-weight: 700; font-size: 0.62rem; display: flex; align-items: center; justify-content: center; transition: opacity 0.45s, transform 0.45s; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.atom .badge.cat-badge { color: var(--cation-2); }
+.atom .badge.an-badge { color: var(--anion-2); }
+.atom .badge.neutral { opacity: 0; transform: scale(0.3); }
+.electron { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: #fff3c8; box-shadow: 0 0 9px 2px rgba(255, 210, 77, 0.85); transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+.bond-line { stroke: rgba(214, 230, 255, 0.30); stroke-width: 3; stroke-linecap: round; }
+.assembly-caption { color: var(--muted); font-size: 0.86rem; line-height: 1.5; margin: 2px 0 16px; }
+.assembly-caption b { color: var(--ink); font-weight: 600; }
+.explain { color: var(--muted); font-size: 0.92rem; line-height: 1.55; margin: 4px 0 18px; max-width: 56ch; }
+.explain b { color: var(--ink); font-weight: 600; }
+.next-btn { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 0.95rem; color: var(--ink); background: var(--panel-solid); border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 22px; cursor: pointer; transition: transform 0.15s, border-color 0.2s, background 0.2s; }
+.next-btn:hover { border-color: var(--anion); background: rgba(51, 214, 194, 0.08); }
+.next-btn:active { transform: scale(0.97); }
+/* Legend */
+.legend { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+.legend-title { font-family: "Space Mono", monospace; font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+.legend ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.legend li { font-size: 0.85rem; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; }
+.legend li b:first-child { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--cross); color: #0b1322; font-size: 0.72rem; margin-right: 8px; }
+.legend li b { color: var(--ink); }
+@media (max-width: 560px) {
+  .scoreboard { width: 100%; justify-content: space-between; }
+  .stat { flex: 1; }
+  .randomize { width: 100%; order: 3; text-align: center; }
+  .stage { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<main class="wrap">
+  <header class="top">
+    <div class="brand">
+      <p class="eyebrow">Valency&nbsp;·&nbsp;Criss-Cross Method</p>
+      <h1>Chemical Formula <span>Builder</span></h1>
+      <p class="sub">Pick two ions, recall their valencies yourself, and predict the formula — the hidden charges reveal as they cross over.</p>
+    </div>
+    <div class="scoreboard" aria-label="Your scores">
+      <div class="stat"><span class="stat-num" id="score">0</span><span class="stat-label">Score</span></div>
+      <div class="stat"><span class="stat-num" id="streak">0</span><span class="stat-label">Streak 🔥</span></div>
+      <div class="stat"><span class="stat-num"><span id="solved">0</span><span class="slash">/</span><span id="attempts">0</span></span><span class="stat-label">Solved</span></div>
+      <button class="reset-btn" id="resetBtn" title="Reset scores" aria-label="Reset scores">⟲</button>
+    </div>
+  </header>
+
+  <section class="controls">
+    <label class="picker cation-pick"><span class="picker-tag">Cation&nbsp;(+)</span><select id="catSelect"></select></label>
+    <button class="randomize" id="randomBtn" title="Random pair"><span class="dice">⤬</span> Random pair</button>
+    <label class="picker anion-pick"><span class="picker-tag">Anion&nbsp;(−)</span><select id="anSelect"></select></label>
+  </section>
+
+  <section class="stage-card">
+    <div class="stage" id="stage">
+      <svg class="cross-svg" id="crossSvg" aria-hidden="true"></svg>
+      <div class="ion-tile cation" id="catTile">
+        <span class="ion-charge" id="catCharge">1+</span>
+        <span class="ion-core">
+          <span class="paren paren-l" id="catParenL">(</span>
+          <span class="ion-symbol" id="catSymbol">Na</span>
+          <span class="paren paren-r" id="catParenR">)</span>
+          <span class="ion-sub" id="catSub"></span>
+        </span>
+        <span class="ion-name" id="catName">Sodium</span>
+      </div>
+      <div class="plus-sign" aria-hidden="true">+</div>
+      <div class="ion-tile anion" id="anTile">
+        <span class="ion-charge" id="anCharge">1−</span>
+        <span class="ion-core">
+          <span class="paren paren-l" id="anParenL">(</span>
+          <span class="ion-symbol" id="anSymbol">Cl</span>
+          <span class="paren paren-r" id="anParenR">)</span>
+          <span class="ion-sub" id="anSub"></span>
+        </span>
+        <span class="ion-name" id="anName">Chloride</span>
+      </div>
+    </div>
+
+    <div class="answer-row">
+      <div class="input-wrap">
+        <input type="text" id="answerInput" placeholder="Type the formula, e.g. Al2(SO4)3" autocomplete="off" spellcheck="false" aria-label="Your predicted formula" />
+      </div>
+      <button class="check-btn" id="checkBtn">Check &amp; Criss-Cross <span class="x">✕</span></button>
+    </div>
+
+    <p class="feedback" id="feedback" aria-live="polite"></p>
+
+    <div class="result" id="result" hidden>
+      <div class="result-head"><span class="result-tag">Correct formula</span><span class="verdict" id="verdict"></span></div>
+      <div class="formula-out" id="formulaOut"></div>
+      <div class="assembly-label">Compound assembly</div>
+      <div class="assembly" id="assembly"></div>
+      <p class="assembly-caption" id="assemblyCaption"></p>
+      <p class="explain" id="explain"></p>
+      <button class="next-btn" id="nextBtn">Next pair ▸</button>
+    </div>
+  </section>
+
+  <footer class="legend">
+    <span class="legend-title">The 3 rules</span>
+    <ul>
+      <li><b>1</b> Never write the subscript <b>1</b>.</li>
+      <li><b>2</b> Equal valencies cancel out (e.g. 2 &amp; 2 → 1).</li>
+      <li><b>3</b> A group (OH, NO₃, SO₄, CO₃) with a subscript &gt; 1 gets brackets.</li>
+    </ul>
+  </footer>
+</main>
+
+<script>
+"use strict";
+const MINUS = "−";
+const NS = "http://www.w3.org/2000/svg";
+
+/* ---------- Ion data (from the Chapter 1 cheat sheet) ---------- */
+const CATIONS = [
+  { id: "Na", symbol: "Na", charge: 1, name: "Sodium" },
+  { id: "K",  symbol: "K",  charge: 1, name: "Potassium" },
+  { id: "Mg", symbol: "Mg", charge: 2, name: "Magnesium" },
+  { id: "Ca", symbol: "Ca", charge: 2, name: "Calcium" },
+  { id: "Ba", symbol: "Ba", charge: 2, name: "Barium" },
+  { id: "Zn", symbol: "Zn", charge: 2, name: "Zinc" },
+  { id: "Pb", symbol: "Pb", charge: 2, name: "Lead" },
+  { id: "Al", symbol: "Al", charge: 3, name: "Aluminium" },
+];
+const ANIONS = [
+  { id: "Cl",  plain: "Cl",  display: "Cl",             charge: 1, poly: false, name: "Chloride" },
+  { id: "OH",  plain: "OH",  display: "OH",             charge: 1, poly: true,  name: "Hydroxide" },
+  { id: "O",   plain: "O",   display: "O",              charge: 2, poly: false, name: "Oxide" },
+  { id: "SO4", plain: "SO4", display: "SO<sub>4</sub>", charge: 2, poly: true,  name: "Sulphate" },
+  { id: "NO3", plain: "NO3", display: "NO<sub>3</sub>", charge: 1, poly: true,  name: "Nitrate" },
+  { id: "CO3", plain: "CO3", display: "CO<sub>3</sub>", charge: 2, poly: true,  name: "Carbonate" },
+];
+// Labels show the ion name only — the charge is hidden so the student works it out.
+const catLabel = (c) => c.symbol + " · " + c.name;
+const anLabel  = (a) => a.plain + " · " + a.name;
+
+/* ---------- Helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const toDisplay = (plain) => plain.replace(/(\d+)/g, "<sub>$1</sub>");
+function normalize(str) {
+  const subMap = { "₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9" };
+  return str.replace(/[₀-₉]/g, (d) => subMap[d]).replace(/\s+/g, "").toLowerCase();
+}
+
+/* ---------- Core chemistry ---------- */
+function buildFormula(cat, an) {
+  const g = gcd(cat.charge, an.charge);
+  const catSub = an.charge / g;
+  const anSub = cat.charge / g;
+  const needsParen = an.poly && anSub > 1;
+  const catPlain = cat.symbol + (catSub > 1 ? catSub : "");
+  const anPlain = needsParen ? "(" + an.plain + ")" + anSub : an.plain + (anSub > 1 ? anSub : "");
+  const catHtml = cat.symbol + (catSub > 1 ? "<sub>" + catSub + "</sub>" : "");
+  const anHtml = needsParen ? "(" + an.display + ")<sub>" + anSub + "</sub>" : an.display + (anSub > 1 ? "<sub>" + anSub + "</sub>" : "");
+  return { g, catSub, anSub, needsParen, plain: catPlain + anPlain, html: catHtml + anHtml };
+}
+
+/* ---------- State ---------- */
+const SK = "ccx_v1";
+let scores = loadScores();
+let cat = CATIONS[0];
+let an = ANIONS[0];
+let locked = false;
+let animating = false;
+function loadScores() {
+  try { const s = JSON.parse(localStorage.getItem(SK)); if (s && typeof s.score === "number") return s; } catch (_) {}
+  return { score: 0, streak: 0, solved: 0, attempts: 0 };
+}
+function saveScores() { try { localStorage.setItem(SK, JSON.stringify(scores)); } catch (_) {} }
+
+/* ---------- DOM ---------- */
+const els = {
+  catSelect: $("catSelect"), anSelect: $("anSelect"),
+  catTile: $("catTile"), anTile: $("anTile"),
+  catSymbol: $("catSymbol"), anSymbol: $("anSymbol"),
+  catCharge: $("catCharge"), anCharge: $("anCharge"),
+  catSub: $("catSub"), anSub: $("anSub"),
+  catName: $("catName"), anName: $("anName"),
+  anParenL: $("anParenL"), anParenR: $("anParenR"),
+  catParenL: $("catParenL"), catParenR: $("catParenR"),
+  stage: $("stage"), crossSvg: $("crossSvg"),
+  input: $("answerInput"), checkBtn: $("checkBtn"), feedback: $("feedback"),
+  result: $("result"), verdict: $("verdict"), formulaOut: $("formulaOut"),
+  assembly: $("assembly"), assemblyCaption: $("assemblyCaption"),
+  explain: $("explain"), nextBtn: $("nextBtn"),
+  score: $("score"), streak: $("streak"), solved: $("solved"), attempts: $("attempts"),
+  randomBtn: $("randomBtn"), resetBtn: $("resetBtn"),
+};
+
+/* ---------- Init / render ---------- */
+function populateSelects() {
+  CATIONS.forEach((c, i) => { const o = document.createElement("option"); o.value = i; o.textContent = catLabel(c); els.catSelect.appendChild(o); });
+  ANIONS.forEach((a, i) => { const o = document.createElement("option"); o.value = i; o.textContent = anLabel(a); els.anSelect.appendChild(o); });
+}
+function renderScores() {
+  els.score.textContent = scores.score; els.streak.textContent = scores.streak;
+  els.solved.textContent = scores.solved; els.attempts.textContent = scores.attempts;
+}
+function renderTiles() {
+  els.catSymbol.textContent = cat.symbol;
+  els.anSymbol.innerHTML = an.display;
+  els.catName.textContent = cat.name; els.anName.textContent = an.name;
+  els.catCharge.textContent = "?";
+  els.anCharge.textContent = "?";
+  els.catCharge.className = "ion-charge hidden-charge";
+  els.anCharge.className = "ion-charge hidden-charge";
+  resetSub(els.catSub); resetSub(els.anSub);
+  [els.catParenL, els.catParenR, els.anParenL, els.anParenR].forEach((p) => p.classList.remove("show"));
+  els.catTile.classList.remove("pop"); els.anTile.classList.remove("pop");
+}
+function resetSub(el) { el.textContent = ""; el.classList.remove("show", "drop"); }
+function newRound() {
+  locked = false; els.checkBtn.disabled = false;
+  els.input.value = ""; els.feedback.textContent = ""; els.feedback.className = "feedback";
+  els.result.hidden = true; els.assembly.innerHTML = "";
+  clearFlyers(); renderTiles(); els.input.focus();
+}
+
+/* ---------- Grade + reveal ---------- */
+async function handleCheck() {
+  if (locked || animating) return;
+  const guess = els.input.value.trim();
+  if (!guess) {
+    els.input.classList.remove("shake"); void els.input.offsetWidth; els.input.classList.add("shake");
+    setFeedback("Type your predicted formula first.", "bad"); return;
+  }
+  const f = buildFormula(cat, an);
+  const correct = normalize(guess) === normalize(f.plain);
+  locked = true; els.checkBtn.disabled = true; scores.attempts += 1;
+  let earned = 0;
+  if (correct) {
+    scores.streak += 1; earned = 10 + (scores.streak >= 3 ? 5 : 0);
+    scores.score += earned; scores.solved += 1;
+  } else { scores.streak = 0; }
+  saveScores(); renderScores();
+  setFeedback(
+    correct ? "Correct! +" + earned + " points" + (earned > 10 ? " (streak bonus!)" : "") + " — watch it cross over."
+            : "Not quite. Watch the criss-cross to see why.",
+    correct ? "good" : "bad"
+  );
+  await runCrissCross(cat, an, f);
+  revealResult(cat, an, f, correct, guess);
+}
+function setFeedback(text, cls) { els.feedback.textContent = text; els.feedback.className = "feedback" + (cls ? " " + cls : ""); }
+// Show the real valencies (only after she has committed her answer).
+function revealCharges(cat, an) {
+  els.catCharge.textContent = cat.charge + "+";
+  els.anCharge.textContent = an.charge + MINUS;
+  els.catCharge.className = "ion-charge reveal";
+  els.anCharge.className = "ion-charge reveal";
+}
+
+/* ---------- Criss-cross animation ---------- */
+async function runCrissCross(cat, an, f) {
+  animating = true; clearFlyers();
+  // Reveal the hidden valencies first, then cross them over.
+  revealCharges(cat, an);
+  await sleep(reduceMotion ? 0 : 560);
+  if (!reduceMotion) {
+    drawCrossLines();
+    fly(els.catCharge, els.anSub, String(cat.charge), "from-cat");
+    fly(els.anCharge, els.catSub, String(an.charge), "from-an");
+    await sleep(800);
+  }
+  els.catCharge.classList.add("spent"); els.anCharge.classList.add("spent");
+  clearLines(); removeFlyTokens();
+  setSub(els.catSub, an.charge); setSub(els.anSub, cat.charge);
+  await sleep(reduceMotion ? 0 : 480);
+  if (f.g > 1) {
+    els.catTile.classList.add("pop"); els.anTile.classList.add("pop");
+    await sleep(reduceMotion ? 0 : 260);
+    setSub(els.catSub, f.catSub); setSub(els.anSub, f.anSub);
+    await sleep(reduceMotion ? 0 : 420);
+    els.catTile.classList.remove("pop"); els.anTile.classList.remove("pop");
+  }
+  if (f.needsParen) { els.anParenL.classList.add("show"); els.anParenR.classList.add("show"); }
+  if (f.catSub === 1) dropSub(els.catSub);
+  if (f.anSub === 1) dropSub(els.anSub);
+  await sleep(reduceMotion ? 0 : 320);
+  animating = false;
+}
+function setSub(el, v) { el.textContent = v; el.classList.remove("drop"); el.classList.add("show"); }
+function dropSub(el) { el.classList.add("drop"); }
+function fly(srcEl, dstEl, text, cls) {
+  const s = localRect(srcEl, els.stage), d = localRect(dstEl, els.stage);
+  const tok = document.createElement("span"); tok.className = "fly-token " + cls; tok.textContent = text;
+  els.stage.appendChild(tok); tok.style.left = s.x + "px"; tok.style.top = s.y + "px";
+  const dx = d.x - s.x, dy = d.y - s.y, lift = Math.min(60, Math.abs(dx) * 0.35 + 24);
+  tok.animate([
+    { transform: "translate(-50%,-50%) translate(0,0) scale(1)" },
+    { transform: "translate(-50%,-50%) translate(" + dx * 0.5 + "px," + (dy * 0.5 - lift) + "px) scale(1.5)", offset: 0.5 },
+    { transform: "translate(-50%,-50%) translate(" + dx + "px," + dy + "px) scale(1)" }
+  ], { duration: 760, easing: "cubic-bezier(.45,.02,.4,1)", fill: "forwards" });
+}
+function localRect(el, host) {
+  const r = el.getBoundingClientRect(), s = host.getBoundingClientRect();
+  return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
+}
+function drawCrossLines() {
+  const a1 = localRect(els.catCharge, els.stage), b1 = localRect(els.anSub, els.stage);
+  const a2 = localRect(els.anCharge, els.stage), b2 = localRect(els.catSub, els.stage);
+  els.crossSvg.innerHTML =
+    '<defs><linearGradient id="gx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb454"/><stop offset="1" stop-color="#33d6c2"/></linearGradient></defs>' +
+    makeLine(a1, b1) + makeLine(a2, b2);
+  els.crossSvg.querySelectorAll("line").forEach((ln) => {
+    const len = ln.getTotalLength(); ln.style.strokeDasharray = len; ln.style.strokeDashoffset = len;
+    ln.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 620, easing: "ease-out", fill: "forwards" });
+  });
+}
+function makeLine(a, b) {
+  return '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y +
+    '" stroke="url(#gx)" stroke-width="3" stroke-linecap="round" style="filter:drop-shadow(0 0 6px rgba(255,210,77,.55))"/>';
+}
+function clearLines() { els.crossSvg.innerHTML = ""; }
+function removeFlyTokens() { els.stage.querySelectorAll(".fly-token").forEach((t) => t.remove()); }
+function clearFlyers() { clearLines(); removeFlyTokens(); }
+
+/* ---------- Final readout + compound assembly ---------- */
+function revealResult(cat, an, f, correct, guess) {
+  els.formulaOut.innerHTML = f.html;
+  els.verdict.textContent = correct ? "✓ You got it" : "✗ You wrote " + guess;
+  els.verdict.className = "verdict " + (correct ? "good" : "bad");
+  els.assemblyCaption.innerHTML =
+    "<b>" + cat.name + "</b> gives up electrons and <b>" + an.name + "</b> takes them — " +
+    "the ions lock together in a <b>" + f.catSub + " : " + f.anSub + "</b> ratio as a neutral compound.";
+  els.explain.innerHTML = explainText(cat, an, f);
+  els.result.hidden = false;
+  els.formulaOut.style.animation = "none"; void els.formulaOut.offsetWidth; els.formulaOut.style.animation = "";
+  // Timer (not rAF): the assembly must build even if the tab is backgrounded,
+  // where requestAnimationFrame is throttled and may never fire.
+  setTimeout(() => buildAssembly(cat, an, f), 30);
+}
+function explainText(cat, an, f) {
+  const parts = [];
+  parts.push("Valencies cross over: <b>" + cat.symbol + "</b> takes <b>" + an.charge + "</b> and <b>" + an.name + "</b> takes <b>" + cat.charge + "</b>.");
+  if (f.g > 1) parts.push("Both subscripts share <b>" + f.g + "</b>, so they cancel down (÷" + f.g + ").");
+  if (f.needsParen) parts.push("<b>" + an.name + "</b> is a group of atoms, so it’s wrapped in brackets before the subscript.");
+  if (f.catSub === 1 || f.anSub === 1) parts.push("A subscript of <b>1</b> is never written.");
+  return parts.join(" ");
+}
+
+/* Build the ball-and-bond compound graphic + electron-transfer animation */
+function buildAssembly(cat, an, f) {
+  const wrap = els.assembly; wrap.innerHTML = "";
+  const svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "assembly-svg"); wrap.appendChild(svg);
+
+  // interleave cation/anion units so the cluster reads as a compound
+  const order = []; let ci = 0, ai = 0;
+  while (ci < f.catSub || ai < f.anSub) { if (ci < f.catSub) { order.push("cat"); ci++; } if (ai < f.anSub) { order.push("an"); ai++; } }
+  const n = order.length;
+  const W = wrap.clientWidth || 600;
+  const size = Math.round(Math.max(46, Math.min(72, (W - 24) / n - 14)));
+  const gap = Math.round(size * 0.5);
+  const totalW = n * size + (n - 1) * gap;
+  const cy = Math.round((wrap.clientHeight || 150) / 2);
+  let x0 = (W - totalW) / 2 + size / 2; if (x0 < size / 2 + 4) x0 = size / 2 + 4;
+  const slots = order.map((t, k) => ({ type: t, x: Math.round(x0 + k * (size + gap)), y: cy }));
+
+  slots.forEach((s, k) => {
+    const a = document.createElement("div");
+    a.className = "atom " + (s.type === "cat" ? "cat" : "an");
+    a.style.width = a.style.height = size + "px";
+    a.style.left = s.x + "px"; a.style.top = s.y + "px";
+    const sym = document.createElement("span"); sym.className = "sym";
+    if (s.type === "cat") { sym.textContent = cat.symbol; sym.style.fontSize = Math.round(size * 0.4) + "px"; }
+    else { sym.innerHTML = an.display; sym.style.fontSize = Math.round(size * (an.plain.length > 2 ? 0.3 : 0.42)) + "px"; }
+    const badge = document.createElement("span");
+    badge.className = "badge " + (s.type === "cat" ? "cat-badge" : "an-badge");
+    badge.textContent = s.type === "cat" ? cat.charge + "+" : an.charge + MINUS;
+    a.appendChild(sym); a.appendChild(badge);
+    wrap.appendChild(a); s.el = a; s.badge = badge;
+    if (reduceMotion) { a.style.opacity = 1; }
+    else {
+      a.style.opacity = 0;
+      const dx = (Math.random() * 2 - 1) * 130, dy = (Math.random() * 2 - 1) * 70 - 20;
+      a.animate([
+        { transform: "translate(-50%,-50%) translate(" + dx + "px," + dy + "px) scale(.2)", opacity: 0 },
+        { transform: "translate(-50%,-50%) translate(0,0) scale(1)", opacity: 1 }
+      ], { duration: 520, delay: k * 80, easing: "cubic-bezier(.34,1.56,.64,1)", fill: "forwards" });
+    }
+  });
+
+  const drawBonds = () => {
+    slots.forEach((s) => {
+      if (s.type !== "an") return;
+      let t = null, best = 1e9;
+      slots.forEach((o) => { if (o.type === "cat") { const d = Math.abs(o.x - s.x); if (d < best) { best = d; t = o; } } });
+      if (!t) return;
+      const ln = document.createElementNS(NS, "line");
+      ln.setAttribute("x1", s.x); ln.setAttribute("y1", s.y);
+      ln.setAttribute("x2", t.x); ln.setAttribute("y2", t.y);
+      ln.setAttribute("class", "bond-line"); svg.appendChild(ln);
+      if (!reduceMotion) {
+        const len = Math.hypot(t.x - s.x, t.y - s.y);
+        ln.style.strokeDasharray = len; ln.style.strokeDashoffset = len;
+        ln.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 420, easing: "ease-out", fill: "forwards" });
+      }
+    });
+  };
+  const fireElectrons = () => {
+    slots.forEach((s) => {
+      if (s.type !== "cat") return;
+      let t = null, best = 1e9;
+      slots.forEach((o) => { if (o.type === "an") { const d = Math.abs(o.x - s.x); if (d < best) { best = d; t = o; } } });
+      if (!t) return;
+      for (let q = 0; q < cat.charge; q++) {
+        const e = document.createElement("div"); e.className = "electron"; wrap.appendChild(e);
+        e.style.left = s.x + "px"; e.style.top = s.y + "px";
+        const dx = t.x - s.x, dy = t.y - s.y, lift = (q - (cat.charge - 1) / 2) * 16;
+        e.animate([
+          { transform: "translate(-50%,-50%) translate(0,0)", opacity: 0 },
+          { transform: "translate(-50%,-50%) translate(" + dx * 0.5 + "px," + (dy * 0.5 - 28 + lift) + "px)", opacity: 1, offset: 0.5 },
+          { transform: "translate(-50%,-50%) translate(" + dx + "px," + dy + "px)", opacity: 0 }
+        ], { duration: 680, delay: q * 90, easing: "ease-in-out", fill: "forwards" });
+        setTimeout(() => e.remove(), 680 + q * 90 + 250);
+      }
+    });
+  };
+  const neutralize = () => {
+    slots.forEach((s) => {
+      s.badge.classList.add("neutral");
+      if (!reduceMotion) s.el.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.55)" }, { filter: "brightness(1)" }], { duration: 520, easing: "ease-out" });
+    });
+  };
+
+  if (reduceMotion) { drawBonds(); neutralize(); }
+  else {
+    const base = n * 80 + 320;
+    setTimeout(drawBonds, base);
+    setTimeout(fireElectrons, base + 150);
+    setTimeout(neutralize, base + 950);
+  }
+}
+
+/* ---------- Events ---------- */
+function onSelectChange() { cat = CATIONS[+els.catSelect.value]; an = ANIONS[+els.anSelect.value]; newRound(); }
+function randomPair() {
+  let ci, ai;
+  do { ci = Math.floor(Math.random() * CATIONS.length); ai = Math.floor(Math.random() * ANIONS.length); }
+  while (CATIONS[ci].id === cat.id && ANIONS[ai].id === an.id);
+  els.catSelect.value = ci; els.anSelect.value = ai; onSelectChange();
+}
+function resetScores() { scores = { score: 0, streak: 0, solved: 0, attempts: 0 }; saveScores(); renderScores(); setFeedback("Scores reset. Fresh start!", ""); }
+
+els.catSelect.addEventListener("change", onSelectChange);
+els.anSelect.addEventListener("change", onSelectChange);
+els.checkBtn.addEventListener("click", handleCheck);
+els.nextBtn.addEventListener("click", randomPair);
+els.randomBtn.addEventListener("click", randomPair);
+els.resetBtn.addEventListener("click", resetScores);
+els.input.addEventListener("keydown", (e) => { if (e.key === "Enter") handleCheck(); });
+
+/* ---------- Boot ---------- */
+populateSelects();
+renderScores();
+els.catSelect.value = 0; els.anSelect.value = 0;
+newRound();
+</script>
+</body>
+</html>
